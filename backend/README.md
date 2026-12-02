@@ -40,5 +40,8 @@ selected rows. The manual CRM action sends a selected `.xlsx` file as-is.
 Both actions use the authenticated user's `BaseUri` plus `/ads/Bulk/Import`.
 If GoodBooks returns an internal localhost `BaseUri`, the backend uses
 `ERP_LOGIN_URL` as the reachable API host. Configure `CRM_IMPORT_PATH`,
-`CRM_IMPORT_FILE_TYPE`, `CRM_BULK_ICE_ID`, and
-`CRM_REQUEST_TIMEOUT_SECONDS` in `.env` when their defaults differ.
+`CRM_BULK_ICE_LIST_PATH`, `CRM_IMPORT_FILE_TYPE`, and
+`CRM_REQUEST_TIMEOUT_SECONDS` in `.env` when their defaults differ. Before
+each import, the backend uses the logged-in user's GoodBooks session to query
+the Bulk Ice picklist and resolves the `Lead Upload` option's current ID; no
+BulkIce ID is stored as a fixed setting.

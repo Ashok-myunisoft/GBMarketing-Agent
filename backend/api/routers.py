@@ -24,7 +24,7 @@ from services.mautic.oauth_service import MauticOAuthService
 from services.mautic.mautic_dashboard import MauticDashboardService
 from services.mautic.outreach_service import MauticOutreachService, MauticOutreachError
 from services.crm.bulk_import_service import CRMImportError, CRMImportService
-from services.crm.auth_service import authenticate, login_for_session, logout
+from services.crm.auth_service import authenticate, login_context_for_session, logout
 from services.mlead.repository import MleadRepository
 
 
@@ -314,7 +314,7 @@ def crm_import_preview(job_id: str):
 @router.post("/jobs/{job_id}/crm-upload")
 async def upload_job_to_crm(job_id: str, request: CRMImportRowsRequest, x_crm_session: Optional[str] = Header(default=None)):
     try:
-        login_dto = login_for_session(x_crm_session)
+        login_dto, connection_name = login_context_for_session(x_crm_session)
     except CRMImportError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     upload_id = uuid.uuid4().hex
@@ -324,7 +324,9 @@ async def upload_job_to_crm(job_id: str, request: CRMImportRowsRequest, x_crm_se
         file_name="LeadImport_template.xlsx", item_count=approved_count,
     )
     try:
-        result = await crm_import_service.upload_job_rows(job_id, request.rows, login_dto)
+        result = await crm_import_service.upload_job_rows(
+            job_id, request.rows, login_dto, connection_name
+        )
         job_service.store.finish_crm_upload(upload_id, status="completed", response=result)
         return {"upload_id": upload_id, **result}
     except CRMImportError as exc:
@@ -340,7 +342,7 @@ async def upload_job_to_crm(job_id: str, request: CRMImportRowsRequest, x_crm_se
 @router.post("/crm/upload-file")
 async def upload_manual_file_to_crm(file: UploadFile = File(...), x_crm_session: Optional[str] = Header(default=None)):
     try:
-        login_dto = login_for_session(x_crm_session)
+        login_dto, connection_name = login_context_for_session(x_crm_session)
     except CRMImportError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     file_name = Path(file.filename or "upload.xlsx").name
@@ -353,7 +355,9 @@ async def upload_manual_file_to_crm(file: UploadFile = File(...), x_crm_session:
         content = await file.read(20 * 1024 * 1024 + 1)
         if len(content) > 20 * 1024 * 1024:
             raise CRMImportError("Excel uploads must be 20 MB or smaller.", 413)
-        result = await crm_import_service.upload_manual_file(file_name, content, login_dto)
+        result = await crm_import_service.upload_manual_file(
+            file_name, content, login_dto, connection_name
+        )
         job_service.store.finish_crm_upload(upload_id, status="completed", response=result)
         return {"upload_id": upload_id, **result}
     except CRMImportError as exc:
